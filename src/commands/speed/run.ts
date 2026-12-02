@@ -9,7 +9,7 @@ export async function runSpeed(
     ctx: AppContext = defaultContext,
 ): Promise<void> {
     const inputPath = path.resolve(file);
-    const suffix = speed < 1.0 ? '_slow' : '_fast';
+    const suffix = speed < 0 ? '_reverse' : speed < 1.0 ? '_slow' : '_fast';
     const outputPath = path.resolve(output || file.replace(/\.[^/.]+$/, '') + suffix + '.avi');
     const spinner = ctx.ora(chalk.blue(`Changing playback speed of ${path.basename(file)} to ${speed}x...`)).start();
     try {

@@ -7,10 +7,10 @@ export async function promptSpeed(ctx: AppContext = defaultContext): Promise<voi
     const file = await browseAndPickFile('Pick a video to modify:', (dir) => ctx.collection.listVideoFiles(dir));
 
     const speedStr = await input({
-        message: 'Playback speed (e.g. 0.5 for half speed, 2.0 for double speed):',
+        message: 'Playback speed (e.g. 0.5 for half speed, 2.0 for double speed, -1 to reverse):',
         validate: (v) => {
             const n = parseFloat(v);
-            if (isNaN(n) || n <= 0) return 'Please enter a speed greater than 0';
+            if (isNaN(n) || n === 0) return 'Please enter a non-zero speed (negative plays in reverse)';
             return true;
         },
     });

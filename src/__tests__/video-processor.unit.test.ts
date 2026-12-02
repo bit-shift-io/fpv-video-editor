@@ -2,7 +2,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 vi.mock('fluent-ffmpeg');
 import ffmpeg from 'fluent-ffmpeg';
-import { extractClip, frameVideo, processAudio } from '../video-processor';
+import { changeSpeed, extractClip, frameVideo, processAudio } from '../video-processor';
 
 function makeMockChain() {
     const chain: any = {
@@ -103,5 +103,40 @@ describe('processAudio', () => {
     ])('encodes replacement audio for %s with %s', async (output, codec) => {
         await processAudio('in.avi', output, ['track.mp3']);
         expect(opts()).toContain(codec);
+    });
+});
+
+describe('changeSpeed', () => {
+    let mockChain: any;
+
+    beforeEach(() => {
+        mockChain = makeMockChain();
+        mockChain.videoFilters = vi.fn().mockReturnThis();
+        mockChain.audioFilters = vi.fn().mockReturnThis();
+        mockChain.videoCodec = vi.fn().mockReturnThis();
+        mockChain.audioCodec = vi.fn().mockReturnThis();
+        vi.mocked(ffmpeg).mockReturnValue(mockChain);
+    });
+
+    it('does not reverse for a positive speed', async () => {
+        await changeSpeed('in.avi', 'out.avi', 2);
+        expect(mockChain.videoFilters).toHaveBeenCalledWith('setpts=0.5000*(PTS-STARTPTS)');
+        expect(mockChain.audioFilters).toHaveBeenCalledWith('atempo=2.0000');
+    });
+
+    it('reverses video and audio at the absolute speed for a negative speed', async () => {
+        await changeSpeed('in.avi', 'out.avi', -2);
+        expect(mockChain.videoFilters).toHaveBeenCalledWith('reverse,setpts=0.5000*(PTS-STARTPTS)');
+        expect(mockChain.audioFilters).toHaveBeenCalledWith('areverse,atempo=2.0000');
+    });
+
+    it('reverses at normal speed for -1', async () => {
+        await changeSpeed('in.avi', 'out.avi', -1);
+        expect(mockChain.videoFilters).toHaveBeenCalledWith('reverse,setpts=1.0000*(PTS-STARTPTS)');
+        expect(mockChain.audioFilters).toHaveBeenCalledWith('areverse,atempo=1.0000');
+    });
+
+    it('rejects a speed of 0', async () => {
+        await expect(changeSpeed('in.avi', 'out.avi', 0)).rejects.toThrow();
     });
 });

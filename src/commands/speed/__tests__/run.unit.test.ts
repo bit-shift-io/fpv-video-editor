@@ -34,6 +34,16 @@ describe('runSpeed', () => {
         );
     });
 
+    it('auto-generates _reverse.avi suffix when speed < 0', async () => {
+        const { ctx } = makeCtx();
+        await runSpeed('clip.avi', -2.0, undefined, ctx);
+        expect(ctx.processor.changeSpeed).toHaveBeenCalledWith(
+            path.resolve('clip.avi'),
+            path.resolve('clip_reverse.avi'),
+            -2.0,
+        );
+    });
+
     it('calls spinner.fail when processor rejects', async () => {
         const { ctx, spinner } = makeCtx();
         vi.mocked(ctx.processor.changeSpeed).mockRejectedValue(new Error('speed failed'));

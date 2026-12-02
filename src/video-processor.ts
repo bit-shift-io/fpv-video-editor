@@ -203,23 +203,27 @@ export async function extractClip(
 /**
  * Changes the playback speed of a video.
  * speed > 1.0 is faster, speed < 1.0 is slower (slow motion).
+ * A negative speed plays the video (and audio) in reverse at |speed|.
+ * Reversing buffers the whole clip in memory.
  */
 export async function changeSpeed(
     input: string,
     output: string,
     speed: number
 ): Promise<void> {
-    if (speed <= 0) throw new Error('Speed must be greater than 0');
+    if (speed === 0 || !Number.isFinite(speed)) throw new Error('Speed must be a non-zero number');
+    const reverse = speed < 0;
+    const rate = Math.abs(speed);
 
     return new Promise((resolve, reject) => {
         // Video filter: setpts = (1/speed)*(PTS-STARTPTS)
         // Normalizing PTS ensures the output starts at time 0.
-        const videoFilter = `setpts=${(1 / speed).toFixed(4)}*(PTS-STARTPTS)`;
+        const videoFilter = `${reverse ? 'reverse,' : ''}setpts=${(1 / rate).toFixed(4)}*(PTS-STARTPTS)`;
 
         // Audio filter: atempo (must be between 0.5 and 2.0)
         // If outside this range, we need to chain atempo filters.
-        const audioFilters: string[] = [];
-        let tempSpeed = speed;
+        const audioFilters: string[] = reverse ? ['areverse'] : [];
+        let tempSpeed = rate;
         while (tempSpeed > 2.0) {
             audioFilters.push('atempo=2.0');
             tempSpeed /= 2.0;
