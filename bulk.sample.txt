@@ -1,3 +1,8 @@
+# Times are exact: a clip starts at the START time and stops at the very start of the END time.
+# The END second itself is NOT included, so add 1 second to keep it.
+# e.g. to keep everything from 3:07 through 3:08, write 03:07-03:09 (a 2 second clip).
+# Note: these comment lines must stay above the first video path.
+
 data/PICT0023.AVI
 00:04-01:37
 
