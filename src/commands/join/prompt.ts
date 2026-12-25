@@ -34,9 +34,9 @@ export async function promptJoin(ctx: AppContext = defaultContext): Promise<void
         const choice = await select({
             message: 'How would you like to handle the size mismatch?',
             choices: [
-                { name: `⬆   Upscale to highest   (${highestInfo.width}×${highestInfo.height})`, value: 'high' },
-                { name: `⬇   Downscale to lowest  (${lowestInfo.width}×${lowestInfo.height})`,  value: 'low'  },
-                { name: `✏️   Custom resolution`,                                                  value: 'custom' },
+                { name: `Upscale to highest   (${highestInfo.width}×${highestInfo.height})`, value: 'high' },
+                { name: `Downscale to lowest  (${lowestInfo.width}×${lowestInfo.height})`,  value: 'low'  },
+                { name: `Custom resolution`,                                                  value: 'custom' },
             ],
         });
 

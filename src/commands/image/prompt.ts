@@ -4,7 +4,7 @@ import { browseAndPickFile } from '../../ui';
 import { runImageToVideo } from './run';
 
 export async function promptImageToVideo(ctx: AppContext = defaultContext): Promise<void> {
-    const file = await browseAndPickFile('Pick an image:', (dir) => ctx.collection.listImageFiles(dir), '🖼️');
+    const file = await browseAndPickFile('Pick an image:', (dir) => ctx.collection.listImageFiles(dir));
 
     const durationStr = await input({
         message: 'Video duration in seconds (e.g. 5, 10.5):',

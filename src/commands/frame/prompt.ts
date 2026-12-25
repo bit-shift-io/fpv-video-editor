@@ -9,11 +9,11 @@ import { computeFrameSizes, FRAME_SIZES, FrameRes, FrameSize } from './sizes';
 const LABELS: Record<FrameSize, string> = { original: 'Original', halfway: 'Halfway', maximum: 'Maximum' };
 
 export async function promptFrameVideo(ctx: AppContext = defaultContext): Promise<void> {
-    const video = await browseAndPickFile('Pick a clip:', (dir) => ctx.collection.listVideoFiles(dir), '🎞️');
+    const video = await browseAndPickFile('Pick a clip:', (dir) => ctx.collection.listVideoFiles(dir));
     const info = await ctx.processor.getVideoInfo(path.resolve(video));
     console.log(chalk.cyan(`  Clip resolution: ${info.width}×${info.height}`));
 
-    const background = await browseAndPickFile('Pick a background image:', (dir) => ctx.collection.listImageFiles(dir), '🖼️');
+    const background = await browseAndPickFile('Pick a background image:', (dir) => ctx.collection.listImageFiles(dir));
 
     const res = await select<FrameRes>({
         message: 'Output resolution:',
