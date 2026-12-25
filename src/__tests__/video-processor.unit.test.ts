@@ -2,7 +2,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 vi.mock('fluent-ffmpeg');
 import ffmpeg from 'fluent-ffmpeg';
-import { changeSpeed, extractClip, frameVideo, processAudio } from '../video-processor';
+import { changeSpeed, extractClip, frameVideo, processAudio, parseFrameRate, highestFrameRate } from '../video-processor';
 
 function makeMockChain() {
     const chain: any = {
@@ -138,5 +138,21 @@ describe('changeSpeed', () => {
 
     it('rejects a speed of 0', async () => {
         await expect(changeSpeed('in.avi', 'out.avi', 0)).rejects.toThrow();
+    });
+});
+
+describe('frame rate helpers', () => {
+    const probe = (rate: string) => ({ streams: [{ codec_type: 'video', r_frame_rate: rate }] });
+
+    it('parses fractional and whole rates', () => {
+        expect(parseFrameRate('60000/1001')).toBeCloseTo(59.94, 2);
+        expect(parseFrameRate('30')).toBe(30);
+        expect(parseFrameRate('0/0')).toBe(0);
+        expect(parseFrameRate(undefined)).toBe(0);
+    });
+
+    it('picks the highest rate (goggles 30 fps vs fpvDROID 60 fps)', () => {
+        expect(highestFrameRate([probe('1000000/33311'), probe('60000/1001')])).toBe('60000/1001');
+        expect(highestFrameRate([probe('0/0')])).toBeUndefined();
     });
 });

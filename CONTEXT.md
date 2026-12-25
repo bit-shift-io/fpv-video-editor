@@ -19,7 +19,7 @@ The interactive TUI layer of a command — uses `@inquirer/prompts` to gather us
 `IOra` is the type of the `ctx.ora` factory: `(text: string) => ISpinner`. `ISpinner` covers the `start`, `succeed`, `fail`, and `stop` methods used by `run*` functions. Both are defined in `src/context.ts`. The real `defaultContext` wraps the `ora` npm package; tests pass a `vi.fn()` stub.
 
 ## command
-A single editor operation (join, convert, extract, bulk-extract, audio, speed, image). Each lives in `src/commands/<name>/` with `run.ts`, `prompt.ts`, `index.ts`, and `__tests__/run.unit.test.ts`.
+A single editor operation (import, join, convert, extract, bulk-extract, audio, speed, image). Each lives in `src/commands/<name>/` with `run.ts`, `prompt.ts`, `index.ts`, and `__tests__/run.unit.test.ts`.
 
 ## BulkClip
 A single extraction job parsed from a bulk text file: `{ videoPath: string; startTime: string; endTime: string }`. Produced by `parseBulkFile` and consumed by `runBulkExtract`.
@@ -32,3 +32,15 @@ Places a clip centred over a background image at a 720p or 1080p 16:9 output. Th
 
 ## Frame size
 How large the clip is drawn in a frame command: `original` (unchanged), `maximum` (largest fit preserving aspect ratio), or `halfway` (midpoint of the two, even-rounded). A clip larger than the output is an error, not a frame size.
+
+## Video sources
+- **Goggles** (Emax Transporter 2): 640×480 (4:3) at ~30 fps (the exact rate varies per file, e.g. 29.7–30.0). MJPEG yuvj422p + PCM s16le 8 kHz mono AVI, ~7 Mbps. Already in the working format.
+- **fpvDROID** (phone app, the main source going forward): 860×484 (~16:9) at 59.94 fps. HEVC MP4, ~8.5 Mbps, no audio, a keyframe every 1 s. Brought into the working format with the import command.
+
+Because the two differ in size and frame rate, joining them always takes the re-encode path, which scales to the chosen size and resamples every clip to the highest frame rate among them.
+
+## Working format
+MJPEG video (yuvj422p) + PCM s16le 8 kHz mono audio in an AVI: what the goggles record, and what `import` and `speed` produce. All-intra, so stream-copy cuts are frame-accurate and fast. Clips in it join with the fast concat path when their resolution matches. `convert` turns the finished edit into H.264/AAC MP4 for YouTube.
+
+## Import command
+Converts videos (mainly fpvDROID HEVC MP4s) into the working format, writing `<name>.avi` beside each source and skipping outputs that already exist.

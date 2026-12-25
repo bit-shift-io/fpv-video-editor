@@ -25,6 +25,7 @@ export interface IVideoProcessor {
     changeSpeed(input: string, output: string, speed: number): Promise<void>;
     imageToVideo(imagePath: string, duration: number, output: string): Promise<void>;
     frameVideo(video: string, background: string, output: string, outW: number, outH: number, clipW: number, clipH: number): Promise<void>;
+    importVideo(input: string, output: string): Promise<void>;
 }
 
 export async function getVideoInfo(filePath: string): Promise<VideoInfo> {
@@ -39,11 +40,29 @@ export async function getVideoInfo(filePath: string): Promise<VideoInfo> {
     };
 }
 
+/** Parses an ffprobe rate such as "60000/1001" into frames per second (0 when unknown). */
+export function parseFrameRate(rate: string | undefined): number {
+    if (!rate) return 0;
+    const [num, den] = rate.split('/').map(Number);
+    const fps = den ? num / den : num;
+    return Number.isFinite(fps) && fps > 0 ? fps : 0;
+}
+
+/** The highest video frame rate among probed files, as ffprobe wrote it (e.g. "60000/1001"), or undefined. */
+export function highestFrameRate(probes: any[]): string | undefined {
+    let best: string | undefined;
+    for (const p of probes) {
+        const rate = p.streams.find((s: any) => s.codec_type === 'video')?.r_frame_rate;
+        if (parseFrameRate(rate) > parseFrameRate(best)) best = rate;
+    }
+    return best;
+}
+
 /**
  * Joins video files into a single AVI.
  * When target is omitted all files must share the same codec and resolution — a fast
  * stream-copy is used.  When target is provided every clip is scaled and re-encoded,
- * which handles mixed codecs, resolutions, and audio-less clips (e.g. image-to-video).
+ * which handles mixed codecs, resolutions, frame rates, and audio-less clips (e.g. image-to-video).
  */
 export async function joinVideos(
     directoryOrFiles: string | string[],
@@ -92,6 +111,10 @@ export async function joinVideos(
     const probes = await Promise.all(absoluteFiles.map(probeFile));
     const hasAudio = probes.map(p => p.streams.some((s: any) => s.codec_type === 'audio'));
     const { width: targetW, height: targetH } = target;
+    // Concat keeps the first clip's frame rate, so mixed rates (goggles 30 fps, fpvDROID 60 fps)
+    // would play too slow or too fast. Resample every clip to the highest rate among them.
+    const frameRate = highestFrameRate(probes);
+    const fpsFilter = frameRate ? `fps=${frameRate},` : '';
 
     return new Promise((resolve, reject) => {
         const cmd = ffmpeg() as any;
@@ -104,7 +127,7 @@ export async function joinVideos(
         for (let i = 0; i < n; i++) {
             filterParts.push(
                 `[${i}:v]scale=${targetW}:${targetH}:force_original_aspect_ratio=decrease,` +
-                `pad=${targetW}:${targetH}:(ow-iw)/2:(oh-ih)/2,setsar=1[v${i}]`
+                `pad=${targetW}:${targetH}:(ow-iw)/2:(oh-ih)/2,${fpsFilter}setsar=1[v${i}]`
             );
             if (hasAudio[i]) {
                 filterParts.push(`[${i}:a]aformat=sample_rates=44100:channel_layouts=stereo[a${i}]`);
@@ -321,6 +344,41 @@ export async function frameVideo(
     });
 }
 
+/**
+ * Converts a video (e.g. an fpvDROID HEVC MP4) into the working format the goggles record:
+ * MJPEG (yuvj422p) + PCM s16le 8 kHz mono in an AVI. Every frame is a keyframe, so
+ * extract/join/audio can stream-copy with frame-accurate cuts, and goggle clips, imported
+ * clips and speed outputs all join with the fast concat path when their sizes match.
+ * Resolution and frame rate are kept; a silent track is added when the source has no audio.
+ */
+export async function importVideo(input: string, output: string): Promise<void> {
+    const probe = await probeFile(input);
+    const hasAudio = probe.streams.some((s: any) => s.codec_type === 'audio');
+    const duration = probe.format.duration as number;
+
+    return new Promise((resolve, reject) => {
+        const cmd = ffmpeg(input) as any;
+        if (!hasAudio) {
+            cmd.complexFilter(`aevalsrc=0:c=mono:s=8000:d=${duration}[silence]`);
+        }
+        cmd
+            .outputOptions([
+                '-map 0:v:0',
+                hasAudio ? '-map 0:a:0' : '-map [silence]',
+                '-c:v mjpeg',
+                '-q:v 3',
+                '-pix_fmt yuvj422p',
+                '-c:a pcm_s16le',
+                '-ar 8000',
+                '-ac 1',
+                '-shortest',
+            ])
+            .on('error', (err: any) => reject(new Error(err.message ?? err)))
+            .on('end', () => resolve())
+            .save(output);
+    });
+}
+
 export const videoProcessor: IVideoProcessor = {
     getVideoInfo,
     joinVideos,
@@ -330,4 +388,5 @@ export const videoProcessor: IVideoProcessor = {
     changeSpeed,
     imageToVideo,
     frameVideo,
+    importVideo,
 };

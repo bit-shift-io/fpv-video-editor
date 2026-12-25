@@ -8,6 +8,7 @@ A simple TypeScript-based CLI tool to process and join AVI files for YouTube upl
 2. **Convert for YouTube**: Convert AVI files to YouTube-optimized MP4 (H.264/AAC).
 3. **Audio Management**: Strip audio from a video or replace it with background music.
 4. **Frame Video**: Place a small clip centred over a background image at 720p or 1080p.
+5. **Import fpvDROID Videos**: Convert phone recordings (HEVC MP4) into the goggles' MJPEG/PCM AVI working format.
 
 ## Prerequisites
 
@@ -27,6 +28,30 @@ npm install
 ## Usage
 
 You can run the tool using `npx ts-node src/index.ts`.
+
+### Video sources
+
+| Source | Resolution | Frame rate | Format |
+|---|---|---|---|
+| Emax Transporter 2 goggles | 640×480 (4:3) | ~30 fps | MJPEG + PCM AVI |
+| fpvDROID | 860×484 (~16:9) | 59.94 fps | HEVC MP4, no audio |
+
+Joining the two re-encodes: clips are scaled to the chosen size and resampled to the highest frame rate.
+
+### Workflow
+
+Edit in the **working format** (MJPEG video + PCM audio in an AVI, as the goggles record), then encode once to H.264 for YouTube with `convert`.
+Every MJPEG frame is a keyframe, so `extract`, `join` and `audio` stream-copy with frame-accurate cuts and run in seconds.
+
+### 0. Import fpvDROID videos
+```bash
+npx ts-node src/index.ts import ./data
+```
+- Accepts files and/or directories; a directory imports every non-AVI video in it.
+- Writes `<name>.avi` beside each source and skips any that already exist, so re-running is cheap.
+- Keeps resolution and frame rate; adds a silent 8 kHz mono track when the source has no audio, to match the goggle files.
+- Runs at roughly 12× real time. The AVIs are about 5× the size of the MP4s: keep the MP4s as your archive and delete the AVIs when done.
+- Needs an ffmpeg build with the HEVC decoder (on Fedora, RPM Fusion's `ffmpeg`, not `ffmpeg-free`).
 
 ### 1. Join AVI files in a directory
 ```bash

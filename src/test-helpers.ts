@@ -22,12 +22,15 @@ export function makeCtx(): { ctx: AppContext; spinner: ISpinner } {
             changeSpeed: vi.fn().mockResolvedValue(undefined),
             imageToVideo: vi.fn().mockResolvedValue(undefined),
             frameVideo: vi.fn().mockResolvedValue(undefined),
+            importVideo: vi.fn().mockResolvedValue(undefined),
         },
         collection: {
             listVideoFiles: vi.fn().mockReturnValue([]),
             listImageFiles: vi.fn().mockReturnValue([]),
             listTextFiles: vi.fn().mockReturnValue([]),
             listSubdirectories: vi.fn().mockReturnValue([]),
+            isDirectory: vi.fn().mockReturnValue(false),
+            fileExists: vi.fn().mockReturnValue(false),
         },
         ora: vi.fn().mockReturnValue(spinner),
     };

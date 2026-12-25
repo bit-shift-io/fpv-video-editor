@@ -13,6 +13,7 @@ import { runFrameVideo, promptFrameVideo } from './commands/frame';
 import { FRAME_SIZES, FrameSize } from './commands/frame/sizes';
 import { runImageToVideo, promptImageToVideo } from './commands/image';
 import { runBulkExtract, promptBulkExtract } from './commands/bulk-extract';
+import { runImport, promptImport } from './commands/import';
 
 // ─── Main interactive loop ────────────────────────────────────────────────────
 
@@ -21,6 +22,7 @@ async function interactiveMode(ctx: AppContext = defaultContext) {
 
     while (true) {
         const choices: any[] = [
+            { name: '📥  Import fpvDROID videos', value: 'import' },
             { name: '📂  Join videos', value: 'join' },
             { name: '✂️   Extract clip', value: 'extract' },
             { name: '✂️   Bulk extract clips', value: 'bulk-extract' },
@@ -43,7 +45,8 @@ async function interactiveMode(ctx: AppContext = defaultContext) {
 
         console.log();
 
-        if (action === 'join') await promptJoin(ctx);
+        if (action === 'import') await promptImport(ctx);
+        else if (action === 'join') await promptJoin(ctx);
         else if (action === 'extract') await promptExtract(ctx);
         else if (action === 'speed') await promptSpeed(ctx);
         else if (action === 'image') await promptImageToVideo(ctx);
@@ -64,6 +67,14 @@ program
     .name('fpv-editor')
     .description('A CLI tool for processing FPV videos for YouTube')
     .version('1.0.0');
+
+program
+    .command('import')
+    .description('Convert videos (e.g. fpvDROID MP4s) to the MJPEG/PCM AVI working format')
+    .argument('<paths...>', 'Video files and/or directories (directories import every non-AVI video)')
+    .action(async (paths) => {
+        await runImport(paths);
+    });
 
 program
     .command('join')

@@ -9,6 +9,8 @@ export interface IFileCollection {
     listImageFiles(dir: string): string[];
     listTextFiles(dir: string): string[];
     listSubdirectories(dir: string): string[];
+    isDirectory(p: string): boolean;
+    fileExists(p: string): boolean;
 }
 
 export function isVideoFile(filePath: string): boolean {
@@ -71,9 +73,23 @@ export function listSubdirectories(dir: string): string[] {
     }
 }
 
+export function isDirectory(p: string): boolean {
+    try {
+        return fs.statSync(p).isDirectory();
+    } catch {
+        return false;
+    }
+}
+
+export function fileExists(p: string): boolean {
+    return fs.existsSync(p);
+}
+
 export const fileCollection: IFileCollection = {
     listVideoFiles,
     listImageFiles,
     listTextFiles,
     listSubdirectories,
+    isDirectory,
+    fileExists,
 };
