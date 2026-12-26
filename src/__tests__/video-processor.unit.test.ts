@@ -2,7 +2,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 vi.mock('fluent-ffmpeg');
 import ffmpeg from 'fluent-ffmpeg';
-import { changeSpeed, extractClip, frameVideo, processAudio, parseFrameRate, highestFrameRate } from '../video-processor';
+import { changeSpeed, extractClip, frameVideo, processAudio, parseFrameRate, highestFrameRate, quoteFilterPath, stabiliseDetectFilter, stabiliseTransformFilter, stabiliseVideo } from '../video-processor';
 
 function makeMockChain() {
     const chain: any = {
@@ -154,5 +154,30 @@ describe('frame rate helpers', () => {
     it('picks the highest rate (goggles 30 fps vs fpvDROID 60 fps)', () => {
         expect(highestFrameRate([probe('1000000/33311'), probe('60000/1001')])).toBe('60000/1001');
         expect(highestFrameRate([probe('0/0')])).toBeUndefined();
+    });
+});
+
+describe('stabilise filters', () => {
+    it('quotes paths so colons stay literal and quotes are escaped', () => {
+        expect(quoteFilterPath('/tmp/a:b.trf')).toBe("'/tmp/a:b.trf'");
+        expect(quoteFilterPath("/tmp/it's.trf")).toBe("'/tmp/it'\\''s.trf'");
+    });
+
+    it('detects motion into the transforms file', () => {
+        expect(stabiliseDetectFilter('/tmp/t.trf')).toBe("vidstabdetect=shakiness=8:accuracy=15:result='/tmp/t.trf'");
+    });
+
+    it('smooths over the given frames with a fixed optimal zoom plus extra zoom', () => {
+        expect(stabiliseTransformFilter('/tmp/t.trf', { smoothing: 20, zoom: 5 })).toBe(
+            "vidstabtransform=input='/tmp/t.trf':smoothing=20:optzoom=1:zoom=5:interpol=bicubic,unsharp=5:5:0.6:3:3:0.4",
+        );
+    });
+
+    it.each([
+        [{ smoothing: 0, zoom: 0 }],
+        [{ smoothing: 1.5, zoom: 0 }],
+        [{ smoothing: 15, zoom: -1 }],
+    ])('rejects invalid options %j', async (options) => {
+        await expect(stabiliseVideo('in.avi', 'out.avi', options)).rejects.toThrow();
     });
 });

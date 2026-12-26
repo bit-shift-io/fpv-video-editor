@@ -9,6 +9,7 @@ A simple TypeScript-based CLI tool to process and join AVI files for YouTube upl
 3. **Audio Management**: Strip audio from a video or replace it with background music.
 4. **Frame Video**: Place a small clip centred over a background image at 720p or 1080p.
 5. **Import fpvDROID Videos**: Convert phone recordings (HEVC MP4) into the goggles' MJPEG/PCM AVI working format.
+6. **Stabilise**: Smooth out shaky motion by tracking the picture between frames (software Gyroflow-style, no gyro data).
 
 ## Prerequisites
 
@@ -82,6 +83,18 @@ npx ts-node src/index.ts frame ./joined_video.avi ./background.jpg --res 1080 --
 - The background is scaled to cover the frame and centre-cropped.
 - Output defaults to `<clip>_<res>p.mp4` beside the clip; override with `-o`.
 - A clip larger than the chosen output aborts with a message and writes nothing.
+
+### 6. Stabilise a clip
+```bash
+npx ts-node src/index.ts stabilise ./clip.avi --smoothing 15 --zoom 0
+```
+- Two passes with ffmpeg's vid.stab: the first tracks how the picture moves between frames, the second smooths that camera path and shifts/rotates each frame onto it.
+- Zooms in by one fixed amount for the whole clip, just enough to hide the moving borders, and lightly sharpens to make up for it.
+- `--smoothing` (frames, default 15): higher is smoother but crops more and fights intended moves like flips and fast yaw. 10–30 suits FPV.
+- `--zoom` (percent, default 0): extra crop on top of the automatic zoom.
+- Writes `<name>_stable.avi` in the working format; resolution, frame rate and audio are kept, so it joins with the fast path. Runs at about real time.
+- Fixes whole-frame shake only: rolling-shutter jello and prop vibration remain. Analog breakup can confuse the tracking for a few frames.
+- Needs an ffmpeg built with `libvidstab` (check with `ffmpeg -filters | grep vidstab`).
 
 ## Developer notes
 

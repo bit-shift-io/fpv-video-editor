@@ -1,5 +1,6 @@
 import ffmpeg from 'fluent-ffmpeg';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 
 function probeFile(filePath: string): Promise<any> {
@@ -26,6 +27,14 @@ export interface IVideoProcessor {
     imageToVideo(imagePath: string, duration: number, output: string): Promise<void>;
     frameVideo(video: string, background: string, output: string, outW: number, outH: number, clipW: number, clipH: number): Promise<void>;
     importVideo(input: string, output: string): Promise<void>;
+    stabiliseVideo(input: string, output: string, options: StabiliseOptions): Promise<void>;
+}
+
+export interface StabiliseOptions {
+    /** Frames either side of each frame that the camera path is averaged over. Larger is smoother but crops more. */
+    smoothing: number;
+    /** Extra zoom in percent on top of the zoom needed to hide the borders. */
+    zoom: number;
 }
 
 export async function getVideoInfo(filePath: string): Promise<VideoInfo> {
@@ -379,6 +388,70 @@ export async function importVideo(input: string, output: string): Promise<void> 
     });
 }
 
+/**
+ * Quotes a path for use as an ffmpeg filter option value. Inside single quotes everything is
+ * literal (colons included); a quote itself is closed, escaped and reopened.
+ */
+export function quoteFilterPath(p: string): string {
+    return `'${p.replace(/'/g, "'\\''")}'`;
+}
+
+/** Pass 1 filter: track feature points between frames and write the camera motion to trfPath. */
+export function stabiliseDetectFilter(trfPath: string): string {
+    // FPV footage is very shaky, so look for large movements (shakiness) with many tracking fields (accuracy).
+    return `vidstabdetect=shakiness=8:accuracy=15:result=${quoteFilterPath(trfPath)}`;
+}
+
+/** Pass 2 filter: smooth the camera path, move each frame onto it, and zoom to hide the borders. */
+export function stabiliseTransformFilter(trfPath: string, options: StabiliseOptions): string {
+    // optzoom=1 picks one fixed zoom for the whole clip that hides every border, so the framing
+    // doesn't pump. unsharp makes up for the softening from the zoom-in.
+    return `vidstabtransform=input=${quoteFilterPath(trfPath)}:smoothing=${options.smoothing}` +
+        `:optzoom=1:zoom=${options.zoom}:interpol=bicubic,unsharp=5:5:0.6:3:3:0.4`;
+}
+
+/**
+ * Stabilises a video from its pixels alone (no gyro data), in two passes with vid.stab:
+ * pass 1 tracks how the picture moves between frames, pass 2 smooths that camera path and
+ * shifts/rotates each frame onto it, zooming in just enough to hide the borders.
+ * Output is the working format (MJPEG + PCM AVI); resolution, frame rate and audio are kept.
+ * Rolling-shutter jello is not corrected.
+ */
+export async function stabiliseVideo(input: string, output: string, options: StabiliseOptions): Promise<void> {
+    if (!Number.isInteger(options.smoothing) || options.smoothing < 1) throw new Error('Smoothing must be a whole number of frames, at least 1');
+    if (!Number.isFinite(options.zoom) || options.zoom < 0) throw new Error('Zoom must be 0 or more percent');
+
+    const trfPath = path.join(os.tmpdir(), `vidstab_${process.pid}_${Date.now()}.trf`);
+    try {
+        await new Promise<void>((resolve, reject) => {
+            (ffmpeg(input) as any)
+                .videoFilters(stabiliseDetectFilter(trfPath))
+                .outputOptions(['-an', '-f null'])
+                .on('error', (err: any) => reject(new Error(err.message ?? err)))
+                .on('end', () => resolve())
+                .save('-');
+        });
+
+        await new Promise<void>((resolve, reject) => {
+            (ffmpeg(input) as any)
+                .videoFilters(stabiliseTransformFilter(trfPath, options))
+                .outputOptions([
+                    '-map 0:v:0',
+                    '-map 0:a:0?',
+                    '-c:v mjpeg',
+                    '-q:v 3',
+                    '-pix_fmt yuvj422p',
+                    '-c:a pcm_s16le',
+                ])
+                .on('error', (err: any) => reject(new Error(err.message ?? err)))
+                .on('end', () => resolve())
+                .save(output);
+        });
+    } finally {
+        if (fs.existsSync(trfPath)) fs.unlinkSync(trfPath);
+    }
+}
+
 export const videoProcessor: IVideoProcessor = {
     getVideoInfo,
     joinVideos,
@@ -389,4 +462,5 @@ export const videoProcessor: IVideoProcessor = {
     imageToVideo,
     frameVideo,
     importVideo,
+    stabiliseVideo,
 };

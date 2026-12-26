@@ -19,7 +19,7 @@ The interactive TUI layer of a command — uses `@inquirer/prompts` to gather us
 `IOra` is the type of the `ctx.ora` factory: `(text: string) => ISpinner`. `ISpinner` covers the `start`, `succeed`, `fail`, and `stop` methods used by `run*` functions. Both are defined in `src/context.ts`. The real `defaultContext` wraps the `ora` npm package; tests pass a `vi.fn()` stub.
 
 ## command
-A single editor operation (import, join, convert, extract, bulk-extract, audio, speed, image). Each lives in `src/commands/<name>/` with `run.ts`, `prompt.ts`, `index.ts`, and `__tests__/run.unit.test.ts`.
+A single editor operation (import, join, convert, extract, bulk-extract, audio, speed, stabilise, image). Each lives in `src/commands/<name>/` with `run.ts`, `prompt.ts`, `index.ts`, and `__tests__/run.unit.test.ts`.
 
 ## BulkClip
 A single extraction job parsed from a bulk text file: `{ videoPath: string; startTime: string; endTime: string }`. Produced by `parseBulkFile` and consumed by `runBulkExtract`.
@@ -44,3 +44,6 @@ MJPEG video (yuvj422p) + PCM s16le 8 kHz mono audio in an AVI: what the goggles 
 
 ## Import command
 Converts videos (mainly fpvDROID HEVC MP4s) into the working format, writing `<name>.avi` beside each source and skipping outputs that already exist.
+
+## Stabilise command
+Smooths shaky camera motion from the pixels alone (no gyro data) using ffmpeg's vid.stab in two passes: `vidstabdetect` writes per-frame motion to a temporary `.trf` file, `vidstabtransform` smooths it over `smoothing` frames and applies a single fixed zoom (`optzoom=1`) plus any extra `zoom`. Output is the working format. Does not correct rolling shutter, and does not add frames.

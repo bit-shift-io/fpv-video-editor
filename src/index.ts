@@ -14,6 +14,8 @@ import { FRAME_SIZES, FrameSize } from './commands/frame/sizes';
 import { runImageToVideo, promptImageToVideo } from './commands/image';
 import { runBulkExtract, promptBulkExtract } from './commands/bulk-extract';
 import { runImport, promptImport } from './commands/import';
+import { runStabilise, promptStabilise } from './commands/stabilise';
+import { DEFAULT_SMOOTHING, DEFAULT_ZOOM } from './commands/stabilise/run';
 
 // ─── Main interactive loop ────────────────────────────────────────────────────
 
@@ -27,6 +29,7 @@ async function interactiveMode(ctx: AppContext = defaultContext) {
             { name: 'Extract clip', value: 'extract' },
             { name: 'Bulk extract clips', value: 'bulk-extract' },
             { name: 'Modify playback speed', value: 'speed' },
+            { name: 'Stabilise video', value: 'stabilise' },
             { name: 'Create video from image', value: 'image' },
             { name: 'Frame video on background', value: 'frame' },
             { name: 'Strip / replace audio', value: 'audio' },
@@ -49,6 +52,7 @@ async function interactiveMode(ctx: AppContext = defaultContext) {
         else if (action === 'join') await promptJoin(ctx);
         else if (action === 'extract') await promptExtract(ctx);
         else if (action === 'speed') await promptSpeed(ctx);
+        else if (action === 'stabilise') await promptStabilise(ctx);
         else if (action === 'image') await promptImageToVideo(ctx);
         else if (action === 'frame') await promptFrameVideo(ctx);
         else if (action === 'convert') await promptConvert(ctx);
@@ -123,6 +127,29 @@ program
     .option('-o, --output <filename>', 'Output filename')
     .action(async (file, factor, options) => {
         await runSpeed(file, parseFloat(factor), options.output);
+    });
+
+program
+    .command('stabilise')
+    .description('Smooth out shaky motion by tracking the picture between frames (crops slightly)')
+    .argument('<file>', 'Input video file')
+    .option('-s, --smoothing <frames>', 'Frames to smooth the camera path over (higher is smoother, crops more)', String(DEFAULT_SMOOTHING))
+    .option('-z, --zoom <percent>', 'Extra zoom on top of what hides the borders', String(DEFAULT_ZOOM))
+    .option('-o, --output <filename>', 'Output filename (default: <name>_stable.avi)')
+    .action(async (file, options) => {
+        const smoothing = Number(options.smoothing);
+        const zoom = Number(options.zoom);
+        if (!Number.isInteger(smoothing) || smoothing < 1) {
+            console.error(chalk.red(`--smoothing must be a whole number, 1 or more, got "${options.smoothing}"`));
+            process.exitCode = 1;
+            return;
+        }
+        if (!Number.isFinite(zoom) || zoom < 0) {
+            console.error(chalk.red(`--zoom must be 0 or more, got "${options.zoom}"`));
+            process.exitCode = 1;
+            return;
+        }
+        await runStabilise(file, smoothing, zoom, options.output);
     });
 
 program
