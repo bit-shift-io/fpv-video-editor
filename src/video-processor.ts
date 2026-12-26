@@ -49,10 +49,17 @@ export function youTubeFilter(options: ConvertOptions = {}): string {
     return `scale=-2:'max(ih,${UPSCALE_HEIGHT})':flags=lanczos:out_range=tv,setsar=1,format=yuv420p`;
 }
 
-/** H.264 rate control for convert. Upscaled: higher quality, capped near YouTube's 1440p60 recommendation (~24 Mbps). */
-export function youTubeRateOptions(options: ConvertOptions = {}): string[] {
-    // Without the cap, upscaled analog noise runs to ~60 Mbps (~4.5 GB per 10 min) for no visible gain.
-    return options.upscale ? ['-crf 18', '-maxrate 24M', '-bufsize 48M'] : ['-crf 23'];
+/**
+ * Video codec and rate control for convert. Plain: H.264. Upscaled: AV1 (SVT-AV1), which YouTube
+ * accepts as an upload. Measured on a 10 s analog fpvDROID clip at 1440p against a lossless upscale:
+ * x264 CRF 18 capped at 24 Mbps gave 30.7 MB at VMAF 93.7; SVT-AV1 preset 8 CRF 40 gave 16.7 MB at
+ * VMAF 96.6 in the same encode time. tune=0 favours how it looks over PSNR; film-grain synthesis is off
+ * so the analog grain is encoded as it is, not replaced by synthetic grain.
+ */
+export function youTubeVideoOptions(options: ConvertOptions = {}): string[] {
+    return options.upscale
+        ? ['-c:v libsvtav1', '-preset 8', '-crf 40', '-svtav1-params tune=0:film-grain=0']
+        : ['-c:v libx264', '-crf 23', '-preset medium'];
 }
 
 export interface StabiliseOptions {
@@ -184,7 +191,7 @@ export async function joinVideos(
 }
 
 /**
- * Converts a video to a YouTube-optimized format (H.264/AAC MP4).
+ * Converts a video to a YouTube-optimized format (H.264/AAC MP4; AV1/AAC MP4 when upscaling).
  * With upscale, scales to 1440p first: this adds no detail, but YouTube encodes 1440p+ uploads
  * with far more bitrate (VP9/AV1) than SD ones, so less of the picture is lost after upload.
  */
@@ -192,9 +199,7 @@ export async function convertToYouTube(input: string, output: string, options: C
     return new Promise((resolve, reject) => {
         (ffmpeg(input) as any)
             .outputOptions([
-                '-c:v libx264',
-                ...youTubeRateOptions(options),
-                '-preset medium',
+                ...youTubeVideoOptions(options),
                 '-c:a aac',
                 '-b:a 128k',
                 `-vf ${youTubeFilter(options)}`,

@@ -40,7 +40,7 @@ How large the clip is drawn in a frame command: `original` (unchanged), `maximum
 Because the two differ in size and frame rate, joining them always takes the re-encode path, which scales to the chosen size and resamples every clip to the highest frame rate among them.
 
 ## Working format
-MJPEG video (yuvj422p) + PCM s16le 8 kHz mono audio in an AVI: what the goggles record, and what `import` and `speed` produce. All-intra, so stream-copy cuts are frame-accurate and fast. Clips in it join with the fast concat path when their resolution matches. `convert` turns the finished edit into limited-range H.264/AAC MP4 for YouTube, optionally upscaled to 1440p (`--upscale`) so YouTube gives it its higher-bitrate streams.
+MJPEG video (yuvj422p) + PCM s16le 8 kHz mono audio in an AVI: what the goggles record, and what `import` and `speed` produce. All-intra, so stream-copy cuts are frame-accurate and fast. Clips in it join with the fast concat path when their resolution matches. `convert` turns the finished edit into limited-range H.264/AAC MP4 for YouTube, optionally upscaled to 1440p and encoded as AV1 (`--upscale`) so YouTube gives it its higher-bitrate streams while keeping the upload small.
 
 ## Import command
 Converts videos (mainly fpvDROID HEVC MP4s) into the working format, writing `<name>.avi` beside each source and skipping outputs that already exist.

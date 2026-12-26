@@ -65,7 +65,8 @@ npx ts-node src/index.ts convert ./full_session.avi            # -> full_session
 npx ts-node src/index.ts convert ./full_session.avi --upscale  # -> full_session_yt1440.mp4
 ```
 - H.264/AAC MP4, converted to the limited colour range YouTube expects.
-- `--upscale` scales to 1440p (lanczos; anything already 1440p or taller is left alone). It adds no detail, but YouTube encodes 1440p+ uploads with far more bitrate (VP9/AV1) than SD ones, so the upload loses much less after YouTube re-encodes it. Costs: about 3 MB per second of footage (bitrate capped near 24 Mbps, roughly 4× the plain convert) and a much slower encode (about 2× real time).
+- `--upscale` scales to 1440p (lanczos; anything already 1440p or taller is left alone). It adds no detail, but YouTube encodes 1440p+ uploads with far more bitrate (VP9/AV1) than SD ones, so the upload loses much less after YouTube re-encodes it. It encodes AV1 (SVT-AV1), which YouTube accepts and which is about half the size of H.264 at the same quality: roughly 2 MB per second of 60 fps footage (a third less than H.264 at the same size, and higher quality). Encodes at about real time. Some local players can't play AV1; that only matters if you want to watch the file before uploading.
+- `--upscale` needs an ffmpeg built with `libsvtav1` (check with `ffmpeg -encoders | grep svtav1`).
 
 ### 3. Strip audio (not needed, just use step 4)
 ```bash

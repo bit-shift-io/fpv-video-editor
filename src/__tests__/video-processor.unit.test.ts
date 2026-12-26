@@ -2,7 +2,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 vi.mock('fluent-ffmpeg');
 import ffmpeg from 'fluent-ffmpeg';
-import { changeSpeed, extractClip, frameVideo, processAudio, parseFrameRate, highestFrameRate, quoteFilterPath, stabiliseDetectFilter, stabiliseTransformFilter, stabiliseVideo, youTubeFilter, youTubeRateOptions, convertToYouTube } from '../video-processor';
+import { changeSpeed, extractClip, frameVideo, processAudio, parseFrameRate, highestFrameRate, quoteFilterPath, stabiliseDetectFilter, stabiliseTransformFilter, stabiliseVideo, youTubeFilter, youTubeVideoOptions, convertToYouTube } from '../video-processor';
 
 function makeMockChain() {
     const chain: any = {
@@ -204,15 +204,16 @@ describe('convertToYouTube', () => {
         expect(youTubeFilter({ upscale: true })).toBe("scale=-2:'max(ih,1440)':flags=lanczos:out_range=tv,setsar=1,format=yuv420p");
     });
 
-    it('uses CRF 23 by default, and CRF 18 capped at 24 Mbps when upscaling', () => {
-        expect(youTubeRateOptions()).toEqual(['-crf 23']);
-        expect(youTubeRateOptions({ upscale: true })).toEqual(['-crf 18', '-maxrate 24M', '-bufsize 48M']);
+    it('encodes H.264 by default and AV1 when upscaling', () => {
+        expect(youTubeVideoOptions()).toEqual(['-c:v libx264', '-crf 23', '-preset medium']);
+        expect(youTubeVideoOptions({ upscale: true })).toEqual(['-c:v libsvtav1', '-preset 8', '-crf 40', '-svtav1-params tune=0:film-grain=0']);
     });
 
     it('passes the filter and rate options to ffmpeg', async () => {
         await convertToYouTube('in.avi', 'out.mp4', { upscale: true });
         const opts: string[] = mockChain.outputOptions.mock.calls.flat(2);
-        expect(opts).toEqual(expect.arrayContaining(['-maxrate 24M', `-vf ${youTubeFilter({ upscale: true })}`]));
+        expect(opts).toEqual(expect.arrayContaining(['-c:v libsvtav1', `-vf ${youTubeFilter({ upscale: true })}`]));
+        expect(opts).not.toContain('-c:v libx264');
         expect(mockChain.save).toHaveBeenCalledWith('out.mp4');
     });
 });
