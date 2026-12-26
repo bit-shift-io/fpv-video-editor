@@ -61,8 +61,11 @@ npx ts-node src/index.ts join ./data -o ./full_session.mp4
 
 ### 2. Convert to YouTube format
 ```bash
-npx ts-node src/index.ts convert ./full_session.mp4
+npx ts-node src/index.ts convert ./full_session.avi            # -> full_session_yt.mp4
+npx ts-node src/index.ts convert ./full_session.avi --upscale  # -> full_session_yt1440.mp4
 ```
+- H.264/AAC MP4, converted to the limited colour range YouTube expects.
+- `--upscale` scales to 1440p (lanczos; anything already 1440p or taller is left alone). It adds no detail, but YouTube encodes 1440p+ uploads with far more bitrate (VP9/AV1) than SD ones, so the upload loses much less after YouTube re-encodes it. Costs: about 3 MB per second of footage (bitrate capped near 24 Mbps, roughly 4× the plain convert) and a much slower encode (about 2× real time).
 
 ### 3. Strip audio (not needed, just use step 4)
 ```bash

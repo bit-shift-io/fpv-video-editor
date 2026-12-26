@@ -93,9 +93,10 @@ program
     .command('convert')
     .description('Convert AVI to YouTube-ready MP4 format')
     .argument('<file>', 'Input AVI file')
-    .option('-o, --output <filename>', 'Output filename')
+    .option('-u, --upscale', 'Upscale to 1440p so YouTube streams it at higher quality')
+    .option('-o, --output <filename>', 'Output filename (default: <name>_yt.mp4, or <name>_yt1440.mp4 with --upscale)')
     .action(async (file, options) => {
-        await runConvert(file, options.output);
+        await runConvert(file, options.output, Boolean(options.upscale));
     });
 
 program

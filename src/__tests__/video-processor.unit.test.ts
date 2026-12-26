@@ -2,7 +2,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 vi.mock('fluent-ffmpeg');
 import ffmpeg from 'fluent-ffmpeg';
-import { changeSpeed, extractClip, frameVideo, processAudio, parseFrameRate, highestFrameRate, quoteFilterPath, stabiliseDetectFilter, stabiliseTransformFilter, stabiliseVideo } from '../video-processor';
+import { changeSpeed, extractClip, frameVideo, processAudio, parseFrameRate, highestFrameRate, quoteFilterPath, stabiliseDetectFilter, stabiliseTransformFilter, stabiliseVideo, youTubeFilter, youTubeRateOptions, convertToYouTube } from '../video-processor';
 
 function makeMockChain() {
     const chain: any = {
@@ -118,6 +118,11 @@ describe('changeSpeed', () => {
         vi.mocked(ffmpeg).mockReturnValue(mockChain);
     });
 
+    it('encodes MJPEG at the working-format quality, not the low default bitrate', async () => {
+        await changeSpeed('in.avi', 'out.avi', 2);
+        expect(mockChain.outputOptions.mock.calls.flat(2)).toContain('-q:v 3');
+    });
+
     it('does not reverse for a positive speed', async () => {
         await changeSpeed('in.avi', 'out.avi', 2);
         expect(mockChain.videoFilters).toHaveBeenCalledWith('setpts=0.5000*(PTS-STARTPTS)');
@@ -179,5 +184,35 @@ describe('stabilise filters', () => {
         [{ smoothing: 15, zoom: -1 }],
     ])('rejects invalid options %j', async (options) => {
         await expect(stabiliseVideo('in.avi', 'out.avi', options)).rejects.toThrow();
+    });
+});
+
+describe('convertToYouTube', () => {
+    let mockChain: any;
+
+    beforeEach(() => {
+        mockChain = makeMockChain();
+        vi.mocked(ffmpeg).mockReturnValue(mockChain);
+    });
+
+    it('converts to limited-range 4:2:0 without scaling by default', () => {
+        expect(youTubeFilter()).toBe('scale=out_range=tv,format=yuv420p');
+        expect(youTubeFilter({ upscale: false })).toBe('scale=out_range=tv,format=yuv420p');
+    });
+
+    it('upscales to at least 1440p with lanczos, never down, in limited range', () => {
+        expect(youTubeFilter({ upscale: true })).toBe("scale=-2:'max(ih,1440)':flags=lanczos:out_range=tv,setsar=1,format=yuv420p");
+    });
+
+    it('uses CRF 23 by default, and CRF 18 capped at 24 Mbps when upscaling', () => {
+        expect(youTubeRateOptions()).toEqual(['-crf 23']);
+        expect(youTubeRateOptions({ upscale: true })).toEqual(['-crf 18', '-maxrate 24M', '-bufsize 48M']);
+    });
+
+    it('passes the filter and rate options to ffmpeg', async () => {
+        await convertToYouTube('in.avi', 'out.mp4', { upscale: true });
+        const opts: string[] = mockChain.outputOptions.mock.calls.flat(2);
+        expect(opts).toEqual(expect.arrayContaining(['-maxrate 24M', `-vf ${youTubeFilter({ upscale: true })}`]));
+        expect(mockChain.save).toHaveBeenCalledWith('out.mp4');
     });
 });

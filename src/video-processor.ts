@@ -20,7 +20,7 @@ export interface VideoInfo {
 export interface IVideoProcessor {
     getVideoInfo(filePath: string): Promise<VideoInfo>;
     joinVideos(directoryOrFiles: string | string[], output: string, target?: { width: number; height: number }): Promise<void>;
-    convertToYouTube(input: string, output: string): Promise<void>;
+    convertToYouTube(input: string, output: string, options?: ConvertOptions): Promise<void>;
     processAudio(input: string, output: string, audioFiles?: string[]): Promise<void>;
     extractClip(input: string, startTime: string, endTime: string, output: string): Promise<void>;
     changeSpeed(input: string, output: string, speed: number): Promise<void>;
@@ -28,6 +28,31 @@ export interface IVideoProcessor {
     frameVideo(video: string, background: string, output: string, outW: number, outH: number, clipW: number, clipH: number): Promise<void>;
     importVideo(input: string, output: string): Promise<void>;
     stabiliseVideo(input: string, output: string, options: StabiliseOptions): Promise<void>;
+}
+
+export interface ConvertOptions {
+    /** Scale up to 1440p (when smaller) so YouTube serves its higher-bitrate VP9/AV1 streams. */
+    upscale?: boolean;
+}
+
+/** Output height for convert's upscale: the lowest height YouTube gives its high-bitrate treatment. */
+export const UPSCALE_HEIGHT = 1440;
+
+/**
+ * Video filter for convert: optional lanczos upscale to UPSCALE_HEIGHT (never down), then 8-bit 4:2:0.
+ * out_range=tv turns the working format's full-range (yuvj) MJPEG into the limited range YouTube
+ * expects; left full-range, uploads can come out with crushed blacks or washed-out colour.
+ */
+export function youTubeFilter(options: ConvertOptions = {}): string {
+    if (!options.upscale) return 'scale=out_range=tv,format=yuv420p';
+    // max() leaves anything already 1440p or taller at its own height; -2 keeps the aspect with an even width.
+    return `scale=-2:'max(ih,${UPSCALE_HEIGHT})':flags=lanczos:out_range=tv,setsar=1,format=yuv420p`;
+}
+
+/** H.264 rate control for convert. Upscaled: higher quality, capped near YouTube's 1440p60 recommendation (~24 Mbps). */
+export function youTubeRateOptions(options: ConvertOptions = {}): string[] {
+    // Without the cap, upscaled analog noise runs to ~60 Mbps (~4.5 GB per 10 min) for no visible gain.
+    return options.upscale ? ['-crf 18', '-maxrate 24M', '-bufsize 48M'] : ['-crf 23'];
 }
 
 export interface StabiliseOptions {
@@ -151,7 +176,7 @@ export async function joinVideos(
 
         cmd
             .complexFilter(filterParts.join(';'))
-            .outputOptions(['-map [outv]', '-map [outa]', '-c:v mjpeg', '-c:a pcm_s16le'])
+            .outputOptions(['-map [outv]', '-map [outa]', '-c:v mjpeg', '-q:v 3', '-pix_fmt yuvj422p', '-c:a pcm_s16le'])
             .on('error', (err: any) => reject(new Error(err)))
             .on('end', () => resolve())
             .save(output);
@@ -159,18 +184,21 @@ export async function joinVideos(
 }
 
 /**
- * Converts a video to a YouTube-optimized format.
+ * Converts a video to a YouTube-optimized format (H.264/AAC MP4).
+ * With upscale, scales to 1440p first: this adds no detail, but YouTube encodes 1440p+ uploads
+ * with far more bitrate (VP9/AV1) than SD ones, so less of the picture is lost after upload.
  */
-export async function convertToYouTube(input: string, output: string): Promise<void> {
+export async function convertToYouTube(input: string, output: string, options: ConvertOptions = {}): Promise<void> {
     return new Promise((resolve, reject) => {
         (ffmpeg(input) as any)
             .outputOptions([
                 '-c:v libx264',
-                '-crf 23',
+                ...youTubeRateOptions(options),
                 '-preset medium',
                 '-c:a aac',
                 '-b:a 128k',
-                '-vf format=yuv420p'
+                `-vf ${youTubeFilter(options)}`,
+                '-movflags +faststart',
             ])
             .on('error', (err: any) => reject(new Error(err)))
             .on('end', () => resolve())
@@ -274,6 +302,8 @@ export async function changeSpeed(
             // This allows the 'join' command (which uses stream copy) to work correctly.
             .videoCodec('mjpeg')
             .audioCodec('pcm_s16le')
+            // Without -q:v ffmpeg falls back to a low default bitrate (~1/4 of the working format's).
+            .outputOptions(['-q:v 3', '-pix_fmt yuvj422p'])
             .on('error', (err: any) => reject(new Error(err)))
             .on('end', () => resolve())
             .save(output);
