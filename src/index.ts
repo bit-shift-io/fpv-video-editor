@@ -25,21 +25,20 @@ async function interactiveMode(ctx: AppContext = defaultContext) {
     while (true) {
         const choices: any[] = [
             { name: 'Import fpvDROID videos', value: 'import' },
-            { name: 'Join videos', value: 'join' },
             { name: 'Extract clip', value: 'extract' },
             { name: 'Bulk extract clips', value: 'bulk-extract' },
             { name: 'Modify playback speed', value: 'speed' },
             { name: 'Stabilise video', value: 'stabilise' },
+            { name: 'Join videos', value: 'join' },
             { name: 'Create video from image', value: 'image' },
             { name: 'Frame video on background', value: 'frame' },
             { name: 'Strip / replace audio', value: 'audio' },
-            
             { name: 'Convert to YouTube format', value: 'convert' },
             new Separator(),
             { name: 'Exit', value: 'exit' },
         ];
 
-        const action = await select({ message: 'What would you like to do?', choices });
+        const action = await select({ message: 'What would you like to do?', choices, pageSize: choices.length });
 
         if (action === 'exit') {
             console.log(chalk.dim('\n  Goodbye!\n'));
