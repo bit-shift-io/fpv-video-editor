@@ -28,10 +28,10 @@ A single extraction job parsed from a bulk text file: `{ videoPath: string; star
 A plain-text file listing one or more video paths, each followed by time-range lines in `<start>-<end>` format. Blank lines are skipped. Trailing text after the end time is treated as a comment and ignored.
 
 ## Frame command
-Places a clip centred over a background image at a 720p or 1080p 16:9 output. The background covers the frame (scaled, centre-cropped). Not a general compositor: centre position only.
+Places a clip centred over a background image at a 720p, 1080p or 1440p 16:9 output (1440p by default, so `convert` needs no upscale). The background covers the frame (scaled, centre-cropped). Not a general compositor: centre position only.
 
 ## Frame size
-How large the clip is drawn in a frame command: `original` (unchanged), `maximum` (largest fit preserving aspect ratio), or `halfway` (midpoint of the two, even-rounded). A clip larger than the output is an error, not a frame size.
+How large the clip is drawn in a frame command, as a scale percentage: 0% is the original size, 100% the largest fit preserving aspect ratio, linear in between and even-rounded (default 80%). A clip larger than the output is an error, not a frame size.
 
 ## Video sources
 - **Goggles** (Emax Transporter 2): 640×480 (4:3) at ~30 fps (the exact rate varies per file, e.g. 29.7–30.0). MJPEG yuvj422p + PCM s16le 8 kHz mono AVI, ~7 Mbps. Already in the working format.

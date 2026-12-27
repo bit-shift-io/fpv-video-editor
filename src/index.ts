@@ -10,7 +10,7 @@ import { runExtract, promptExtract } from './commands/extract';
 import { runAudio, promptAudio } from './commands/audio';
 import { runSpeed, promptSpeed } from './commands/speed';
 import { runFrameVideo, promptFrameVideo } from './commands/frame';
-import { FRAME_SIZES, FrameSize } from './commands/frame/sizes';
+import { DEFAULT_FRAME_RES, DEFAULT_FRAME_SCALE, FRAME_RESOLUTIONS, FrameRes, isValidScale } from './commands/frame/sizes';
 import { runImageToVideo, promptImageToVideo } from './commands/image';
 import { runBulkExtract, promptBulkExtract } from './commands/bulk-extract';
 import { runImport, promptImport } from './commands/import';
@@ -154,25 +154,26 @@ program
 
 program
     .command('frame')
-    .description('Place a clip centred over a background image at 720p or 1080p')
+    .description('Place a clip centred over a background image at 720p, 1080p or 1440p')
     .argument('<video>', 'Input video file')
     .argument('<background>', 'Background image')
-    .requiredOption('--res <res>', 'Output resolution: 720 or 1080')
-    .requiredOption('--size <size>', 'Clip size: original, halfway or maximum')
+    .option('--res <res>', 'Output resolution: 720, 1080 or 1440', String(DEFAULT_FRAME_RES))
+    .option('--scale <percent>', 'Clip scale: 0 = original size, 100 = largest fit', String(DEFAULT_FRAME_SCALE))
     .option('-o, --output <filename>', 'Output filename')
     .action(async (video, background, options) => {
         const res = Number(options.res);
-        if (res !== 720 && res !== 1080) {
-            console.error(chalk.red(`--res must be 720 or 1080, got "${options.res}"`));
+        if (!FRAME_RESOLUTIONS.includes(res as FrameRes)) {
+            console.error(chalk.red(`--res must be one of ${FRAME_RESOLUTIONS.join(', ')}, got "${options.res}"`));
             process.exitCode = 1;
             return;
         }
-        if (!FRAME_SIZES.includes(options.size)) {
-            console.error(chalk.red(`--size must be one of ${FRAME_SIZES.join(', ')}, got "${options.size}"`));
+        const scale = Number(options.scale);
+        if (!isValidScale(scale)) {
+            console.error(chalk.red(`--scale must be a number from 0 to 100, got "${options.scale}"`));
             process.exitCode = 1;
             return;
         }
-        await runFrameVideo(video, background, res, options.size as FrameSize, options.output);
+        await runFrameVideo(video, background, res as FrameRes, scale, options.output);
     });
 
 program

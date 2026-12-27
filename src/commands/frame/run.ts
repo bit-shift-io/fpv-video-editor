@@ -1,13 +1,13 @@
 import chalk from 'chalk';
 import * as path from 'path';
 import { AppContext, defaultContext } from '../../context';
-import { computeFrameSizes, FrameRes, FrameSize } from './sizes';
+import { computeFrameSize, FrameRes } from './sizes';
 
 export async function runFrameVideo(
     video: string,
     background: string,
     res: FrameRes,
-    size: FrameSize,
+    scale: number,
     output?: string,
     ctx: AppContext = defaultContext,
 ): Promise<void> {
@@ -16,14 +16,14 @@ export async function runFrameVideo(
     const outputPath = path.resolve(output || video.replace(/\.[^/.]+$/, '') + `_${res}p.mp4`);
 
     const info = await ctx.processor.getVideoInfo(videoPath);
-    const result = computeFrameSizes(info.width, info.height, res);
+    const result = computeFrameSize(info.width, info.height, res, scale);
     if ('reason' in result) {
         console.error(chalk.red(result.reason));
         return;
     }
-    const clip = result.sizes[size];
+    const { clip } = result;
 
-    const spinner = ctx.ora(chalk.blue(`Framing ${path.basename(video)} at ${res}p (${size})...`)).start();
+    const spinner = ctx.ora(chalk.blue(`Framing ${path.basename(video)} at ${res}p, ${scale}% scale (${clip.width}×${clip.height})...`)).start();
     try {
         await ctx.processor.frameVideo(
             videoPath, backgroundPath, outputPath,
